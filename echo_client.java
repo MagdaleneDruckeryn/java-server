@@ -1,36 +1,31 @@
-import java.io.InputStream;
-import java.io.OutputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
 import java.net.Socket;
 import java.util.Scanner;
 
 public class echo_client {
     public static void main(String[] args) {
-        try {
-            Socket socket = new Socket("127.0.0.1", 8888);
+        try (Socket socket = new Socket("127.0.0.1", 8888);
+             Scanner console = new Scanner(System.in)) {
 
-            InputStream input = socket.getInputStream();
-            OutputStream output = socket.getOutputStream();
-
-            Scanner scanner = new Scanner(System.in);
-            byte[] buffer = new byte[65536];
+            BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+            PrintWriter writer = new PrintWriter(socket.getOutputStream(), true);
+            //不用手动getbyte了，代码可读性提高不少
 
             while (true) {
-                String message = scanner.nextLine();
-                String toSend = message + "\n";
+                System.out.print("请输入消息: ");
+                String message = console.nextLine();
 
-                output.write(toSend.getBytes());//把字符串变成字节数组
-                output.flush();
+                writer.println(message);
 
-                int readLen = input.read(buffer);
-                if (readLen == -1) break;
-
-                String echoed = new String(buffer, 0, readLen).trim();//转回字符串，切割加上去的/n
+                String echoed = reader.readLine();// 也不需要trim了
                 System.out.println("服务器回显: " + echoed);
 
-                if ("bye".equalsIgnoreCase(message)) break;
+                if ("bye".equalsIgnoreCase(message)) {
+                    break;
+                }
             }
-            socket.close();
-
         } catch (Exception e) {
             e.printStackTrace();
         }

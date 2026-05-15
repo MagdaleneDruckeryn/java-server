@@ -1,69 +1,33 @@
-import java.io.InputStream;
-import java.io.OutputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
 
 public class echo_server {
-
-    private static final int BUFFER_SIZE = 65536;
-
     public static void main(String[] args) {
         int port = 8888;
-        try {
-            ServerSocket serverSocket = new ServerSocket(port);
+        try (ServerSocket serverSocket = new ServerSocket(port)) {
+            System.out.println("服务器等待连接");
             Socket clientSocket = serverSocket.accept();
 
-            InputStream input = clientSocket.getInputStream();
-            OutputStream output = clientSocket.getOutputStream();
+            BufferedReader reader = new BufferedReader(new InputStreamReader(clientSocket.getInputStream()));
+            PrintWriter writer = new PrintWriter(clientSocket.getOutputStream(), true);、
+            //按照这个方法改进之后，代码的可读性和速度都提升了非常多，但是带来了一个问题：手动书写的版本是有防御极大文本的熔断能力的，
+            //但是在现在的版本我不知道怎么把这个能力加入进去，导致可能出现潜在安全漏洞。
 
-            byte[] buffer = new byte[BUFFER_SIZE];
-            int bufferLen = 0;
+            String line;
 
-            while (true) {
+            while ((line = reader.readLine()) != null) {
+                System.out.println("收到: " + line);
 
-                int readLen = input.read(buffer, bufferLen, buffer.length - bufferLen);
-                if (readLen == -1) break;
+                writer.println(line);
 
-                bufferLen += readLen;
-
-                if (bufferLen >= buffer.length) {
-                    System.out.println("数据太大，已熔断");
-                    clientSocket.close();
-                    return;
-                }
-                
-                while (bufferLen > 0) {
-                    int end = -1;
-                    for (int i = 0; i < bufferLen; i++) {
-                        if (buffer[i] == '\n') {
-                            end = i;
-                            break;
-                        }
-                    }
-
-                    if (end != -1) {
-                        String received = new String(buffer, 0, end);
-
-                        output.write(buffer, 0, end + 1);
-                        output.flush();
-
-
-                        if ("bye".equalsIgnoreCase(received.trim())) {
-                            clientSocket.close();
-                            serverSocket.close();
-                            return;
-                        }
-
-                        int remaining = bufferLen - (end + 1);
-
-                        System.arraycopy(buffer, end + 1, buffer, 0, remaining);
-                        bufferLen = remaining;
-
-                    } else {
-                        break;
-                    }
+                if ("bye".equalsIgnoreCase(line.trim())) {
+                    break;
                 }
             }
+            clientSocket.close();
         } catch (Exception e) {
             e.printStackTrace();
         }
